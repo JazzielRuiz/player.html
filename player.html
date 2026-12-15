@@ -46,7 +46,10 @@ window.onYouTubeIframeAPIReady = () => {
         playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
         events: {
             onReady: () => { ready = true; if (last) apply(last); },
-            onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) tell({ type: 'ended', key }); },
+            onStateChange: (e) => {
+                if (e.data === YT.PlayerState.ENDED) tell({ type: 'ended', key });
+                if (e.data === YT.PlayerState.PLAYING) tell({ type: 'playing' });
+            },
             onError: (e) => tell({ type: 'error', code: e.data, key })
         }
     });
