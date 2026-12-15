@@ -9,10 +9,10 @@
 <body>
 <div id="yt"></div>
 <script>const tell = (msg) => window.parent.postMessage(Object.assign({ copo: true }, msg), '*');</script>
-<script src="https://www.youtube.com/iframe_api" onerror="tell({ type: 'status', text: 'v4: la API de YouTube no carga' })"></script>
+<script src="https://www.youtube.com/iframe_api" onerror="tell({ type: 'status', text: 'v5: la API de YouTube no carga' })"></script>
 <script>
 // Puente entre el HUD y el reproductor oficial de YouTube
-let player = null, ready = false, key = null, last = null;
+let player = null, ready = false, key = null, last = null, retries = 0;
 
 function apply(m) {
     last = m;
@@ -23,6 +23,7 @@ function apply(m) {
     player.setVolume(m.volume);
     if (m.key !== key) {
         key = m.key;
+        retries = 0;
         player.loadVideoById({ videoId: m.id, startSeconds: m.position });
         if (m.paused) { player.pauseVideo(); return; }
 
@@ -33,7 +34,7 @@ function apply(m) {
             if (key === loadedKey && (st === -1 || st === 5 || st === 3)) {
                 player.mute();
                 player.playVideo();
-                tell({ type: 'status', text: 'v4: arranque en silencio' });
+                tell({ type: 'status', text: 'v5: arranque en silencio' });
             }
         }, 1500);
         return;
@@ -45,8 +46,15 @@ function apply(m) {
     } else if (state === YT.PlayerState.PAUSED) {
         player.seekTo(m.position, true);
         player.playVideo();
-    } else if (state === YT.PlayerState.PLAYING && Math.abs(player.getCurrentTime() - m.position) > 3) {
-        player.seekTo(m.position, true);
+    } else if (state === YT.PlayerState.PLAYING) {
+        retries = 0;
+        if (Math.abs(player.getCurrentTime() - m.position) > 3) player.seekTo(m.position, true);
+    } else if (state === -1 || state === 5) {
+        // Sigue sin iniciar: reintenta (desde el 3er intento, en silencio)
+        retries++;
+        if (retries >= 3) player.mute();
+        player.playVideo();
+        if (retries <= 6) tell({ type: 'status', text: `v5 reintento ${retries} (estado ${state})` });
     }
 }
 
@@ -72,7 +80,7 @@ window.onYouTubeIframeAPIReady = () => {
 
 window.addEventListener('message', (e) => { if (e.data && e.data.copoCmd) apply(e.data.copoCmd); });
 tell({ type: 'loaded' });
-setTimeout(() => { if (!ready) tell({ type: 'status', text: 'v4: YouTube no responde' }); else tell({ type: 'status', text: 'v4 listo' }); }, 4000);
+setTimeout(() => { if (!ready) tell({ type: 'status', text: 'v5: YouTube no responde' }); else tell({ type: 'status', text: 'v5 listo' }); }, 4000);
 </script>
 </body>
 </html>
