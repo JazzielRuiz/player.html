@@ -8,12 +8,11 @@
 </head>
 <body>
 <div id="yt"></div>
-<script src="https://www.youtube.com/iframe_api"></script>
+<script>const tell = (msg) => window.parent.postMessage(Object.assign({ copo: true }, msg), '*');</script>
+<script src="https://www.youtube.com/iframe_api" onerror="tell({ type: 'status', text: 'v3: la API de YouTube no carga' })"></script>
 <script>
 // Puente entre el HUD y el reproductor oficial de YouTube
 let player = null, ready = false, key = null, last = null;
-
-const tell = (msg) => window.parent.postMessage(Object.assign({ copo: true }, msg), '*');
 
 function apply(m) {
     last = m;
@@ -59,6 +58,7 @@ window.onYouTubeIframeAPIReady = () => {
 
 window.addEventListener('message', (e) => { if (e.data && e.data.copoCmd) apply(e.data.copoCmd); });
 tell({ type: 'loaded' });
+setTimeout(() => { if (!ready) tell({ type: 'status', text: 'v3: YouTube no responde' }); else tell({ type: 'status', text: 'v3 listo' }); }, 4000);
 </script>
 </body>
 </html>
