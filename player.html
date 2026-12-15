@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>copo_hud player</title>
+<style>html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }</style>
+</head>
+<body>
+<div id="yt"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+// Puente entre el HUD y el reproductor oficial de YouTube
+let player = null, ready = false, key = null, last = null;
+
+const tell = (msg) => window.parent.postMessage(Object.assign({ copo: true }, msg), '*');
+
+function apply(m) {
+    last = m;
+    if (!ready) return;
+
+    if (m.cmd === 'stop') { key = null; player.stopVideo(); return; }
+
+    player.setVolume(m.volume);
+    if (m.key !== key) {
+        key = m.key;
+        player.loadVideoById({ videoId: m.id, startSeconds: m.position });
+        if (m.paused) player.pauseVideo();
+        return;
+    }
+
+    const state = player.getPlayerState();
+    if (m.paused) {
+        if (state === YT.PlayerState.PLAYING) player.pauseVideo();
+    } else if (state === YT.PlayerState.PAUSED) {
+        player.seekTo(m.position, true);
+        player.playVideo();
+    } else if (state === YT.PlayerState.PLAYING && Math.abs(player.getCurrentTime() - m.position) > 3) {
+        player.seekTo(m.position, true);
+    }
+}
+
+window.onYouTubeIframeAPIReady = () => {
+    player = new YT.Player('yt', {
+        width: '100%', height: '100%',
+        playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
+        events: {
+            onReady: () => { ready = true; if (last) apply(last); },
+            onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) tell({ type: 'ended', key }); },
+            onError: (e) => tell({ type: 'error', code: e.data, key })
+        }
+    });
+};
+
+window.addEventListener('message', (e) => { if (e.data && e.data.copoCmd) apply(e.data.copoCmd); });
+tell({ type: 'loaded' });
+</script>
+</body>
+</html>
